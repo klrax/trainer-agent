@@ -374,6 +374,17 @@
 
     <div class="card">
       <div class="card-header">
+        <h2 class="card-title">Exercise Lookup</h2>
+      </div>
+      <div class="chat-form">
+        <input id="ex-search" placeholder="Any exercise (incl. timed/note-only, e.g. plank)">
+        <button class="primary" onclick="lookupExercise()">Check</button>
+      </div>
+      <div id="ex-history-result" class="ex-list" style="margin-top: 12px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
         <h2 class="card-title">Recent Workouts</h2>
       </div>
       <div id="recent-list" class="ex-list"></div>
@@ -871,6 +882,21 @@ function renderProgress() {
   document.getElementById('split-summary').innerHTML = splits.map(([k, v]) =>
     `<span><i class="legend-dot" style="background:${splitColor(k)}"></i>${esc(k)}: ${v}</span>`
   ).join('');
+}
+
+async function lookupExercise() {
+  const name = document.getElementById('ex-search').value.trim();
+  if (!name) return;
+  const res = await fetch('/api/exercise?name=' + encodeURIComponent(name));
+  const data = await res.json();
+  const wrap = document.getElementById('ex-history-result');
+  if (!res.ok) { showToast(data.error, true); return; }
+  wrap.innerHTML = data.history.length ? data.history.slice().reverse().map(h => `
+    <div class="ex-row">
+      <div class="ex-name">${esc(h.date)}</div>
+      <div class="ex-meta">${esc(formatSets(h.sets, h.note))}</div>
+    </div>
+  `).join('') : '<div class="muted">No matching history found.</div>';
 }
 
 function appendChat(role, text, toolCalls = []) {
