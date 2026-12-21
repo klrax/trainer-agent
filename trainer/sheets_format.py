@@ -89,7 +89,10 @@ def parse_sheet_date(raw: str, today: dt.date | None = None) -> str | None:
             return candidate.isoformat()
         if a > 31:
             return dt.date(a, b, c).isoformat()
-        return dt.date(c, a, b).isoformat()
+        year = c
+        if year < 100:
+            year = 2000 + year if year <= (ref.year % 100) + 10 else 1900 + year
+        return dt.date(year, a, b).isoformat()
     except ValueError:
         return None
 

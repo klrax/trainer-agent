@@ -69,6 +69,7 @@ class FakeSheetsClient:
 def test_parse_sheet_date_and_year_wrap():
     assert parse_sheet_date("12/19", today=dt.date(2026, 12, 21)) == "2026-12-19"
     assert parse_sheet_date("12/19", today=dt.date(2027, 1, 5)) == "2026-12-19"
+    assert parse_sheet_date("12/21/26", today=dt.date(2026, 12, 21)) == "2026-12-21"
     assert parse_sheet_date("2026-12-01") == "2026-12-01"
     assert parse_sheet_date("Date") is None
     assert format_sheet_date("2026-12-01") == "12/1"
