@@ -716,6 +716,11 @@ async function submitMeal() {
   }
 }
 
+function selectExercise(name) {
+  selectedExercise = name;
+  renderProgress();
+}
+
 function setTrendMetric(metric) {
   trendMetric = metric;
   ['est_1rm', 'top_weight_kg', 'volume_kg'].forEach(m => {
@@ -758,7 +763,7 @@ function renderProgress() {
       : `${ex.sessions} session · 1RM ${ex.best_1rm} kg`;
     const isSel = ex.name === selectedExercise ? 'selected' : '';
     return `
-      <button class="pr-card ${isSel}" onclick="selectedExercise = ${JSON.stringify(ex.name).replace(/"/g, '&quot;')}; renderProgress();">
+      <button class="pr-card ${isSel}" data-ex="${esc(ex.name)}" onclick="selectExercise(this.dataset.ex)">
         <div class="pr-name">${esc(ex.name)}</div>
         <div class="pr-val">${ex.best_weight_kg} <span class="muted" style="font-size:12px;">kg</span></div>
         <div class="delta ${cls}">${esc(label)}</div>
@@ -842,16 +847,16 @@ function renderProgress() {
   document.getElementById('consistency-badge').textContent = `${prog.workouts_last_30d} in 30d`;
   const byDate = {};
   (prog.session_volume || []).forEach(s => { byDate[s.date] = s; });
-  const todayDt = new Date(prog.today + 'T00:00:00');
-  const dow = (todayDt.getDay() + 6) % 7; // Mon=0..Sun=6
-  const startDt = new Date(todayDt);
-  startDt.setDate(todayDt.getDate() - dow - 11 * 7);
+  const todayDt = new Date(prog.today + 'T00:00:00Z');
+  const dow = (todayDt.getUTCDay() + 6) % 7; // Mon=0..Sun=6
+  const startDt = new Date(todayDt.getTime());
+  startDt.setUTCDate(todayDt.getUTCDate() - dow - 11 * 7);
   let colsHtml = '';
   for (let w = 0; w < 12; w++) {
     let cells = '';
     for (let d = 0; d < 7; d++) {
-      const cur = new Date(startDt);
-      cur.setDate(startDt.getDate() + w * 7 + d);
+      const cur = new Date(startDt.getTime());
+      cur.setUTCDate(startDt.getUTCDate() + w * 7 + d);
       const iso = cur.toISOString().slice(0, 10);
       const rec = byDate[iso];
       const cls = rec ? splitClass(rec.session) : '';
