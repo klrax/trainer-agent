@@ -299,7 +299,10 @@ def test_real_profile_recomp_and_flexible_rotation():
     glute = next(e for e in ctx["today"]["exercises"] if e["name"] == "Glute extension")
     assert glute["suggested_weight_kg"] == 22.5  # hit 20x15x3 -> +2.5 kg
 
-    # Fuzzy matching handles hyphens/plurals without conflating distinct implements
+    # Fuzzy matching handles hyphens/plurals without conflating distinct implements or non-ASCII names
     assert len(store.exercise_history("pull-up")) == 2
     assert len(store.exercise_history("Shoulder press")) == 2
     assert len(store.exercise_history("Shoulder press machine")) == 1
+    from trainer.store import exercise_matches
+    assert not exercise_matches("ベンチプレス", "スクワット")
+    assert exercise_matches("ベンチプレス", " ベンチプレス ")

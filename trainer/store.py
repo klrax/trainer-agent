@@ -20,9 +20,12 @@ PROFILE_FIELDS = {"name", "sex", "age", "height_cm", "weight_kg", "activity", "g
 
 
 def normalize_exercise_name(name: str) -> str:
-    """Normalize exercise names for matching: lowercase, hyphen/space folding, simple singularization."""
-    tokens = re.findall(r"[a-z0-9]+", name.lower())
-    norm = [t[:-1] if len(t) >= 3 and t.endswith("s") and not t.endswith("ss") else t for t in tokens]
+    """Normalize exercise names for matching: lowercase, hyphen/space folding, simple English singularization."""
+    tokens = re.findall(r"[^\W_]+", name.lower())
+    norm = [
+        t[:-1] if t.isascii() and len(t) >= 3 and t.endswith("s") and not t.endswith("ss") else t
+        for t in tokens
+    ]
     return " ".join(norm)
 
 
