@@ -74,13 +74,19 @@ def _infer_next_rotation(store: Store) -> dict[str, Any] | None:
     labeled = [w for w in store.recent_workouts(limit=10) if w.get("session")]
     if not labeled:
         return None
-    rotation: list[str] = []
-    for w in labeled:
-        s = w["session"]
-        if s not in rotation:
-            rotation.append(s)
-    last_session = labeled[-1]["session"]
-    next_session = rotation[(rotation.index(last_session) + 1) % len(rotation)] if len(rotation) > 1 else last_session
+    seq = [w["session"] for w in labeled]
+    next_session: str | None = None
+    for period in range(2, len(seq)):
+        if all(seq[i] == seq[i - period] for i in range(period, len(seq))):
+            next_session = seq[-period]
+            break
+    if next_session is None:
+        if seq.count(seq[-1]) == 1:
+            next_session = seq[0]
+        else:
+            last_seen = {s: idx for idx, s in enumerate(seq)}
+            next_session = min(last_seen, key=lambda s: last_seen[s])
+    last_session = seq[-1]
     template = next((w for w in reversed(labeled) if w["session"] == next_session), labeled[-1])
     exercises = []
     for ex in template["exercises"]:

@@ -306,3 +306,15 @@ def test_real_profile_recomp_and_flexible_rotation():
     from trainer.store import exercise_matches
     assert not exercise_matches("ベンチプレス", "スクワット")
     assert exercise_matches("ベンチプレス", " ベンチプレス ")
+
+
+def test_flexible_rotation_handles_abac_cycle(tmp_path):
+    from trainer.context import build_context
+    from trainer.store import Store
+
+    s = Store(tmp_path / "abac.json")
+    ex = [{"name": "Bench press", "sets": [{"reps": 8, "weight_kg": 40}] * 3}]
+    for i, label in enumerate(["A", "B", "A", "C", "A", "B", "A"]):
+        s.log_workout(f"2026-12-{10 + i:02d}", ex, session=label)
+    ctx = build_context(s, TODAY)
+    assert ctx["today"]["session"] == "C"
