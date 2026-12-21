@@ -69,10 +69,11 @@ class FakeSheetsClient:
 def test_parse_sheet_date_and_year_wrap():
     assert parse_sheet_date("12/19", today=dt.date(2026, 12, 21)) == "2026-12-19"
     assert parse_sheet_date("12/19", today=dt.date(2027, 1, 5)) == "2026-12-19"
+    assert parse_sheet_date("12/19", today=dt.date(2027, 11, 25)) == "2026-12-19"
     assert parse_sheet_date("12/21/26", today=dt.date(2026, 12, 21)) == "2026-12-21"
     assert parse_sheet_date("2026-12-01") == "2026-12-01"
     assert parse_sheet_date("Date") is None
-    assert format_sheet_date("2026-12-01") == "12/1"
+    assert format_sheet_date("2026-12-01") == "2026-12-01"
 
 
 @pytest.mark.parametrize(
@@ -159,7 +160,7 @@ def test_format_workout_rows_round_trip():
     ]
     rows = format_workout_rows("2026-12-21", exercises, session="Push")
     assert rows == [
-        ["12/21", "Push", "Bench press", "Side raise"],
+        ["2026-12-21", "Push", "Bench press", "Side raise"],
         ["", "", "25x10x3", "4x15x3"],
     ]
     parsed = parse_workouts_rows(rows, today=TODAY)
@@ -190,7 +191,7 @@ def test_sheets_store_workouts_profile_and_meals():
     # Log a new workout -> appends 2-row pair to Sheet1
     store.log_workout("2026-12-21", [{"name": "Bench press", "sets": [{"reps": 10, "weight_kg": 27.5}] * 3}],
                       session="Push")
-    assert client.tabs["Sheet1"][-2:] == [["12/21", "Push", "Bench press"], ["", "", "27.5x10x3"]]
+    assert client.tabs["Sheet1"][-2:] == [["2026-12-21", "Push", "Bench press"], ["", "", "27.5x10x3"]]
     bench_hist = store.exercise_history("bench press", limit=2)
     assert [h["date"] for h in bench_hist] == ["2026-12-19", "2026-12-21"]
 
@@ -231,7 +232,7 @@ def test_tools_work_with_sheets_store():
         TODAY,
     )
     assert not err
-    assert client.tabs["Sheet1"][-2:] == [["12/21", "Leg", "Hip thrust"], ["", "", "55x15x3"]]
+    assert client.tabs["Sheet1"][-2:] == [["2026-12-21", "Leg", "Hip thrust"], ["", "", "55x15x3"]]
 
 
 def test_extract_spreadsheet_id_and_cli_validation(tmp_path):

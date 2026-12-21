@@ -82,9 +82,9 @@ def parse_sheet_date(raw: str, today: dt.date | None = None) -> str | None:
     ref = today or dt.date.today()
     try:
         if c is None:
-            # M/D without year: infer year, wrapping back if >30 days in the future.
+            # M/D without year: infer year; a logged date is never in the future.
             candidate = dt.date(ref.year, a, b)
-            if (candidate - ref).days > 30:
+            if candidate > ref:
                 candidate = dt.date(ref.year - 1, a, b)
             return candidate.isoformat()
         if a > 31:
@@ -98,9 +98,8 @@ def parse_sheet_date(raw: str, today: dt.date | None = None) -> str | None:
 
 
 def format_sheet_date(iso_date: str) -> str:
-    """Format ISO YYYY-MM-DD as M/D to match the existing Sheet1 style."""
-    d = dt.date.fromisoformat(iso_date)
-    return f"{d.month}/{d.day}"
+    """Format ISO YYYY-MM-DD, preserving the year so past workouts never shift across years."""
+    return dt.date.fromisoformat(iso_date).isoformat()
 
 
 def _clean_num(val: float) -> int | float:
