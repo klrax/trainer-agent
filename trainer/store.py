@@ -11,11 +11,27 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
 PROFILE_FIELDS = {"name", "sex", "age", "height_cm", "weight_kg", "activity", "goal",
                   "train_days", "experience", "injuries"}
+
+
+def normalize_exercise_name(name: str) -> str:
+    """Normalize exercise names for matching: lowercase, hyphen/space folding, simple English singularization."""
+    tokens = re.findall(r"[^\W_]+", name.lower())
+    norm = [
+        t[:-1] if t.isascii() and len(t) >= 3 and t.endswith("s") and not t.endswith("ss") else t
+        for t in tokens
+    ]
+    return " ".join(norm)
+
+
+def exercise_matches(a: str, b: str) -> bool:
+    """Case-, hyphen-, whitespace-, and simple plural-insensitive match without merging distinct implements."""
+    return normalize_exercise_name(a) == normalize_exercise_name(b)
 
 
 class Store:
@@ -73,14 +89,24 @@ class Store:
         self._save()
         return self.get_profile()
 
-    def log_workout(self, date: str, exercises: list[dict[str, Any]]) -> None:
+    def log_workout(self, date: str, exercises: list[dict[str, Any]], session: str | None = None) -> None:
         """- appends {"date": date, "exercises": exercises} to "workouts", then saves
         - exercises == [] raises ValueError
         """
         if not exercises:
             raise ValueError("a workout needs at least one exercise")
-        self.store["workouts"].append({"date": date, "exercises": copy.deepcopy(exercises)})
+        entry: dict[str, Any] = {"date": date, "exercises": copy.deepcopy(exercises)}
+        if session:
+            entry["session"] = session
+        self.store["workouts"].append(entry)
         self._save()
+
+    def recent_workouts(self, limit: int = 5) -> list[dict[str, Any]]:
+        """Most recent logged workouts, oldest first."""
+        if limit < 1:
+            raise ValueError("limit must be >= 1")
+        workouts = sorted(self.store["workouts"], key=lambda w: w["date"])
+        return copy.deepcopy(workouts[-limit:])
 
     def exercise_history(self, name: str, limit: int = 5) -> list[dict[str, Any]]:
         """One entry per workout that contains this exercise: {"date": ..., "sets": [...]}.
@@ -96,8 +122,11 @@ class Store:
         history = []
         for workout in sorted(self.store["workouts"], key=lambda w: w["date"]):
             for exercise in workout["exercises"]:
-                if exercise["name"].lower() == name.lower():
-                    history.append({"date": workout["date"], "sets": copy.deepcopy(exercise["sets"])})
+                if exercise_matches(exercise["name"], name):
+                    item: dict[str, Any] = {"date": workout["date"], "sets": copy.deepcopy(exercise["sets"])}
+                    if "note" in exercise:
+                        item["note"] = exercise["note"]
+                    history.append(item)
         return history[-limit:]
 
     def log_meal(self, date: str, name: str, kcal: float, protein_g: float,

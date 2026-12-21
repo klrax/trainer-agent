@@ -15,7 +15,14 @@ from typing import Any
 
 # Activity multipliers (standard TDEE factors) and calorie change per goal.
 ACTIVITY = {"sedentary": 1.2, "light": 1.375, "moderate": 1.55, "active": 1.725, "very_active": 1.9}
-GOAL_ADJUST = {"cut": -500, "maintain": 0, "bulk": 300}
+GOAL_ADJUST = {"cut": -500, "recomp": -150, "maintain": 0, "bulk": 300}
+GOAL_ALIASES = {"cut and bulk": "recomp", "body recomp": "recomp", "recomposition": "recomp"}
+
+
+def normalize_goal(raw: str) -> str:
+    """Normalize goal text (case-insensitive, mapping aliases like 'cut and bulk' -> 'recomp')."""
+    key = " ".join(str(raw).strip().lower().split())
+    return GOAL_ALIASES.get(key, key)
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]   # index 0 = Monday, like date.weekday()
 
@@ -61,14 +68,18 @@ def daily_targets(profile: dict[str, Any]) -> dict[str, int]:
         bmr = 1320.25;  kcal = round(2046.39) = 2046
         -> {"kcal": 2046, "protein_g": 108, "fat_g": 57, "carbs_g": 275}
     """
-    if profile["activity"] not in ACTIVITY:
+    activity = str(profile["activity"]).strip().lower()
+    goal = normalize_goal(profile["goal"])
+    if activity not in ACTIVITY:
         raise ValueError(f"unknown activity {profile['activity']!r}; use one of {list(ACTIVITY)}")
-    if profile["goal"] not in GOAL_ADJUST:
+    if goal not in GOAL_ADJUST:
         raise ValueError(f"unknown goal {profile['goal']!r}; use one of {list(GOAL_ADJUST)}")
     weight_kg, height_cm, age = profile["weight_kg"], profile["height_cm"], profile["age"]
-    bmr = 10 * weight_kg + 6.25 * height_cm - 5 * age + (5 if profile["sex"] == "male" else -161)
-    kcal = round(bmr * ACTIVITY[profile["activity"]] + GOAL_ADJUST[profile["goal"]])
-    protein_g = round(1.8 * weight_kg)
+    sex = str(profile["sex"]).strip().lower()
+    bmr = 10 * weight_kg + 6.25 * height_cm - 5 * age + (5 if sex == "male" else -161)
+    kcal = round(bmr * ACTIVITY[activity] + GOAL_ADJUST[goal])
+    protein_per_kg = 2.0 if goal == "recomp" else 1.8
+    protein_g = round(protein_per_kg * weight_kg)
     fat_g = round(kcal * 0.25 / 9)
     carbs_g = round((kcal - protein_g * 4 - fat_g * 9) / 4)
     return {"kcal": kcal, "protein_g": protein_g, "fat_g": fat_g, "carbs_g": carbs_g}
