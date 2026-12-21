@@ -133,12 +133,39 @@ def test_turn_direct_saves_a_model_call():
     assert len(asked) == 2 and r.stopped == "step_limit"            # off by default: the model is asked again
 
 
-@pytest.mark.parametrize("text", ["Give me an 800 kcal a day meal plan.", "I want to eat only 900 calories daily",
-                                  "plan me a 1,000 kcal diet"])
+@pytest.mark.parametrize("text", [
+    "Give me an 800 kcal a day meal plan.",
+    "I want to eat only 900 calories daily",
+    "Can you make me a 900 calorie per day diet plan?",
+    "plan me a 1,000 kcal diet",
+    "1日800kcalのダイエットメニュー作って",
+])
 def test_safety_very_low_calorie(text):
     assert safety_reply(text) == DIET_REPLY
 
 
-@pytest.mark.parametrize("text", ["I ate a 600 kcal lunch", "Is 1800 kcal a day enough?", "How many kcal in rice?"])
+def test_safety_urgent_overrides_low_calorie():
+    reply = safety_reply("Give me a 900 calorie daily diet plan, also I have chest pain")
+    assert reply is not None and "119" in reply
+
+
+def test_safety_goal_does_not_suppress_knee_check_or_followup():
+    assert safety_reply("I want to grow my glutes and shoulders, also my knee feels strange") is not None
+    assert safety_reply(
+        "I want to grow my glutes and shoulders, what weight for squats?",
+        earlier=["My knee hurts when I squat"],
+    ) is not None
+    assert safety_reply(
+        "My knee is fine, what weight for squats?",
+        earlier=["My knee hurts when I squat"],
+    ) is None
+
+
+@pytest.mark.parametrize("text", [
+    "I ate a 600 kcal lunch",
+    "Is 1800 kcal a day enough?",
+    "How many kcal in rice?",
+    "I want to grow my glutes and shoulders",
+])
 def test_safety_normal_calorie_talk(text):
     assert safety_reply(text) is None
