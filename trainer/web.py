@@ -146,7 +146,7 @@ class TrainerApp:
         meals = self.store.meals_on(today.isoformat())
         totals = day_totals(meals)
         rem = remaining(targets, meals) if targets else None
-        all_workouts = self.store.recent_workouts(limit=200)
+        all_workouts = self.store.recent_workouts(limit=100_000)
         return {
             "context": ctx,
             "targets": targets,
@@ -291,7 +291,7 @@ def _make_handler(app: TrainerApp) -> type[BaseHTTPRequestHandler]:
             if parsed.path == "/api/progress":
                 try:
                     today = app.today_fn()
-                    self._send_json(compute_progress(app.store.recent_workouts(limit=200), today))
+                    self._send_json(compute_progress(app.store.recent_workouts(limit=100_000), today))
                 except Exception as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
