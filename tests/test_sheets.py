@@ -235,7 +235,9 @@ def test_tools_work_with_sheets_store():
     assert client.tabs["Sheet1"][-2:] == [["2026-12-21", "Leg", "Hip thrust"], ["", "", "55x15x3"]]
 
 
-def test_extract_spreadsheet_id_and_cli_validation(tmp_path):
+def test_extract_spreadsheet_id_and_cli_validation(tmp_path, monkeypatch):
+    monkeypatch.delenv("GOOGLE_SERVICE_ACCOUNT_JSON", raising=False)
+    monkeypatch.delenv("GOOGLE_SERVICE_ACCOUNT_FILE", raising=False)
     url = "https://docs.google.com/spreadsheets/d/1-TWkmptygTF2AZ_EetY9zb5NhSjWVTITdXZc4MGCBYk/edit#gid=0"
     assert extract_spreadsheet_id(url) == "1-TWkmptygTF2AZ_EetY9zb5NhSjWVTITdXZc4MGCBYk"
     assert extract_spreadsheet_id("abc123") == "abc123"
@@ -354,6 +356,16 @@ def test_five_rep_flexible_template_does_not_deload(tmp_path):
     squat2 = ctx2["today"]["exercises"][0]
     assert squat2["reps"] == "5-8"
     assert squat2["suggested_weight_kg"] == 80.0
+
+    # Two sessions falling below the 8-12 floor (e.g. 10, 8, 5) must still trigger a 10% deload
+    s3 = Store(tmp_path / "deload.json")
+    missed = [{"name": "Squat", "sets": [{"reps": 10, "weight_kg": 80}, {"reps": 8, "weight_kg": 80}, {"reps": 5, "weight_kg": 80}]}]
+    s3.log_workout("2026-12-15", missed, session="Leg")
+    s3.log_workout("2026-12-18", missed, session="Leg")
+    ctx3 = build_context(s3, TODAY)
+    squat3 = ctx3["today"]["exercises"][0]
+    assert squat3["reps"] == "8-12"
+    assert squat3["suggested_weight_kg"] == 70.0
 
 
 def test_lowercase_train_days_preserves_fixed_schedule():

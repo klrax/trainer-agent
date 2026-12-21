@@ -62,22 +62,19 @@ def _todays_plan(store: Store, today: dt.date, profile: dict[str, Any] | None) -
 
 
 def _infer_rep_range(sets: list[dict[str, Any]]) -> str:
-    """Pick a target rep range matching the user's logged reps (e.g. 15 -> '12-15', 5 -> '3-5')."""
+    """Pick a standard target rep range from the exercise's top-set reps (never lowering the floor to hide missed sets)."""
     if not sets:
         return "8-12"
-    reps = [s["reps"] for s in sets]
-    min_r, max_r = min(reps), max(reps)
-    if max_r >= 15:
-        lo, hi = 12, 15
-    elif max_r >= 10:
-        lo, hi = 8, 12
-    elif max_r >= 6:
-        lo, hi = (5, 8) if min_r < 6 else (6, 10)
-    elif max_r >= 3:
-        lo, hi = 3, 5
-    else:
-        lo, hi = max(1, min_r), max(3, max_r + 1)
-    return f"{min(lo, min_r)}-{hi}"
+    max_r = max(s["reps"] for s in sets)
+    if max_r >= 13:
+        return "12-15"
+    if max_r >= 9:
+        return "8-12"
+    if max_r >= 6:
+        return "5-8"
+    if max_r >= 3:
+        return "3-5"
+    return "1-3"
 
 
 def _infer_next_rotation(store: Store) -> dict[str, Any] | None:
