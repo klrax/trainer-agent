@@ -291,7 +291,7 @@ def parse_profile_rows(rows: list[list[Any]]) -> dict[str, Any] | None:
         elif key in ("height_cm", "weight_kg"):
             profile[key] = _clean_num(_to_float(val))
         elif key == "train_days":
-            days = [d.strip() for d in re.split(r"[,\s]+", val) if d.strip()]
+            days = [d.strip().capitalize()[:3] for d in re.split(r"[,\s]+", val) if d.strip()]
             if days:
                 profile[key] = days
         elif key == "sex":

@@ -332,3 +332,29 @@ def test_five_rep_flexible_template_does_not_deload(tmp_path):
     squat = ctx["today"]["exercises"][0]
     assert squat["reps"] == "3-5"
     assert squat["suggested_weight_kg"] == 82.5
+
+
+def test_lowercase_train_days_preserves_fixed_schedule():
+    from trainer.context import build_context
+
+    client = FakeSheetsClient({
+        "Sheet1": REAL_SHEET1_ROWS,
+        "Profile": [
+            ["field", "value", "notes"],
+            ["name", "Kathy", ""],
+            ["sex", "Female", ""],
+            ["age", "31", ""],
+            ["height_cm", "156", ""],
+            ["weight_kg", "50", ""],
+            ["activity", "very_active", ""],
+            ["goal", "cut and bulk", ""],
+            ["train_days", "mon, wed, fri", ""],
+        ],
+    })
+    store = SheetsStore(client, today_fn=lambda: TODAY)
+    # 2026-12-22 is a Tuesday -> must be a rest day, not a flexible rotation workout
+    tuesday = dt.date(2026, 12, 22)
+    ctx = build_context(store, tuesday)
+    assert ctx["profile"]["train_days"] == ["Mon", "Wed", "Fri"]
+    assert ctx["today"]["session"] is None
+    assert ctx["today"]["note"] == "rest day"

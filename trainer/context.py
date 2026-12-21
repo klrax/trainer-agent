@@ -40,13 +40,16 @@ def build_context(store: Store, today: dt.date) -> dict[str, Any]:
 
 
 def _todays_plan(store: Store, today: dt.date, profile: dict[str, Any] | None) -> dict[str, Any]:
-    train_days = (profile or {}).get("train_days") or []
-    try:
-        session = session_for(today.isoformat(), train_days)
-    except ValueError:                       # no profile yet, or flexible rotation without fixed weekdays
+    raw_days = (profile or {}).get("train_days") or []
+    train_days = [str(d).strip().capitalize()[:3] for d in raw_days if str(d).strip()]
+    if not train_days:
         inferred = _infer_next_rotation(store)
         if inferred is not None:
             return inferred
+        return {"session": None, "exercises": [], "note": "no valid training days in the profile yet"}
+    try:
+        session = session_for(today.isoformat(), train_days)
+    except ValueError:
         return {"session": None, "exercises": [], "note": "no valid training days in the profile yet"}
     if session is None:
         return {"session": None, "exercises": [], "note": "rest day"}
