@@ -84,16 +84,16 @@ def _infer_next_rotation(store: Store) -> dict[str, Any] | None:
         return None
     seq = [w["session"] for w in labeled]
     next_session: str | None = None
-    for period in range(2, len(seq)):
-        if all(seq[i] == seq[i - period] for i in range(period, len(seq))):
-            next_session = seq[-period]
+    for k in range(len(seq) - 1, 0, -1):
+        suffix = seq[-k:]
+        for i in range(len(seq) - 1 - k, -1, -1):
+            if seq[i : i + k] == suffix:
+                next_session = seq[i + k]
+                break
+        if next_session is not None:
             break
     if next_session is None:
-        if seq.count(seq[-1]) == 1:
-            next_session = seq[0]
-        else:
-            last_seen = {s: idx for idx, s in enumerate(seq)}
-            next_session = min(last_seen, key=lambda s: last_seen[s])
+        next_session = seq[0]
     last_session = seq[-1]
     template = next((w for w in reversed(labeled) if w["session"] == next_session), labeled[-1])
     exercises = []

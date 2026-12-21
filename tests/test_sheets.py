@@ -319,6 +319,12 @@ def test_flexible_rotation_handles_abac_cycle(tmp_path):
     ctx = build_context(s, TODAY)
     assert ctx["today"]["session"] == "C"
 
+    # Recent alternating pattern after an earlier double-A should still alternate to B
+    s2 = Store(tmp_path / "alt.json")
+    for i, label in enumerate(list("ABAABABABA")):
+        s2.log_workout(f"2026-12-{10 + i:02d}", ex, session=label)
+    assert build_context(s2, TODAY)["today"]["session"] == "B"
+
 
 def test_five_rep_flexible_template_does_not_deload(tmp_path):
     from trainer.context import build_context
