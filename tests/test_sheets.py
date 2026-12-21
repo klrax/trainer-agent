@@ -318,3 +318,17 @@ def test_flexible_rotation_handles_abac_cycle(tmp_path):
         s.log_workout(f"2026-12-{10 + i:02d}", ex, session=label)
     ctx = build_context(s, TODAY)
     assert ctx["today"]["session"] == "C"
+
+
+def test_five_rep_flexible_template_does_not_deload(tmp_path):
+    from trainer.context import build_context
+    from trainer.store import Store
+
+    s = Store(tmp_path / "5rep.json")
+    ex = [{"name": "Squat", "sets": [{"reps": 5, "weight_kg": 80}] * 3}]
+    s.log_workout("2026-12-15", ex, session="Leg")
+    s.log_workout("2026-12-18", ex, session="Leg")
+    ctx = build_context(s, TODAY)
+    squat = ctx["today"]["exercises"][0]
+    assert squat["reps"] == "3-5"
+    assert squat["suggested_weight_kg"] == 82.5

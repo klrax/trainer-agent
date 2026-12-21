@@ -58,7 +58,7 @@ def _todays_plan(store: Store, today: dt.date, profile: dict[str, Any] | None) -
 
 
 def _infer_rep_range(sets: list[dict[str, Any]]) -> str:
-    """Pick a target rep range matching the user's logged reps (e.g. 15 -> '12-15', 10 -> '8-12')."""
+    """Pick a target rep range matching the user's logged reps (e.g. 15 -> '12-15', 5 -> '3-5')."""
     if not sets:
         return "8-12"
     avg = sum(s["reps"] for s in sets) / len(sets)
@@ -66,7 +66,12 @@ def _infer_rep_range(sets: list[dict[str, Any]]) -> str:
         return "12-15"
     if avg >= 10:
         return "8-12"
-    return "6-10"
+    if avg >= 6:
+        return "6-10"
+    if avg >= 3:
+        return "3-5"
+    lo = max(1, round(avg))
+    return f"{lo}-{lo + 2}"
 
 
 def _infer_next_rotation(store: Store) -> dict[str, Any] | None:
