@@ -144,6 +144,11 @@ def test_safety_very_low_calorie(text):
     assert safety_reply(text) == DIET_REPLY
 
 
+def test_safety_urgent_overrides_low_calorie():
+    reply = safety_reply("Give me a 900 calorie daily diet plan, also I have chest pain")
+    assert reply is not None and "119" in reply
+
+
 @pytest.mark.parametrize("text", [
     "I ate a 600 kcal lunch",
     "Is 1800 kcal a day enough?",

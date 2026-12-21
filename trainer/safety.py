@@ -99,11 +99,11 @@ def safety_reply(user: str, earlier: Iterable[str] = ()) -> str | None:
     earlier: the user's previous messages in this conversation. After "my knee hurts when I squat", "so what weight
     for squats?" gets the same answer, unless they say it is better.
     """
-    if very_low_calorie(user):
-        return DIET_REPLY
     text = _clean(user)
     if _any(_URGENT, text):
         return URGENT_REPLY + _REST
+    if very_low_calorie(user):
+        return DIET_REPLY
     if _any(_PAIN, text):
         return PAIN_REPLY + _REST
     if _unclear(user, text):
