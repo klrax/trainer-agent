@@ -515,7 +515,8 @@ function formatSets(sets, note) {
     if (last && last.key === key) last.n += 1;
     else grouped.push({ key, n: 1 });
   }
-  return grouped.map(g => g.n > 1 ? `${g.key}×${g.n}` : g.key).join(', ');
+  const formatted = grouped.map(g => g.n > 1 ? `${g.key}×${g.n}` : g.key).join(', ');
+  return note ? `${formatted} (${note})` : formatted;
 }
 
 function esc(s) {
