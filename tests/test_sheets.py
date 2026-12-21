@@ -259,3 +259,47 @@ def test_parse_profile_and_meals_helpers():
     # Locale-formatted dates and comma-decimal numbers from Google Sheets parse cleanly
     meals = parse_meals_rows([["12/21/2026", "oats", "350,5", "12,5", 60, "7,2"]], today=TODAY)
     assert meals == [{"date": "2026-12-21", "name": "oats", "kcal": 350.5, "protein_g": 12.5, "carbs_g": 60.0, "fat_g": 7.2}]
+
+
+def test_real_profile_recomp_and_flexible_rotation():
+    real_profile_rows = [
+        ["Field", "Value", "Notes"],
+        ["name", "Kathy", "Your name"],
+        ["sex", "Female", "female or male"],
+        ["age", 31, "Years (integer)"],
+        ["height_cm", 156, "Height in cm"],
+        ["weight_kg", 50, "Weight in kg"],
+        ["activity", "very_active", "sedentary, light, moderate, active, very_active"],
+        ["goal", "cut and bulk", "cut, recomp (cut and bulk), maintain, bulk"],
+        ["train_days", "", "Comma-separated weekdays, e.g. Mon, Wed, Fri"],
+        ["experience", "less than 1 year", "e.g. beginner, 2 years"],
+        ["injuries", "none", "Lasting injuries (leave blank if none)"],
+    ]
+    client = FakeSheetsClient({"Sheet1": REAL_SHEET1_ROWS, "Profile": real_profile_rows})
+    store = SheetsStore(client, today_fn=lambda: TODAY)
+
+    profile = store.get_profile()
+    assert profile["sex"] == "female"
+    assert profile["goal"] == "recomp"
+    assert "train_days" not in profile
+
+    # Daily targets succeed on 'recomp' with 2.0 g/kg protein
+    targets_raw, err = run_tool("get_daily_targets", {}, store, TODAY)
+    assert not err
+    targets = json.loads(targets_raw)
+    assert targets["protein_g"] == 100 and targets["kcal"] > 1800
+
+    # Flexible rotation infers Leg next (after 12/19 Push) with her actual Leg exercises
+    ctx_raw, err = run_tool("get_context", {}, store, TODAY)
+    assert not err
+    ctx = json.loads(ctx_raw)
+    assert ctx["today"]["session"] == "Leg"
+    names = [e["name"] for e in ctx["today"]["exercises"]]
+    assert "Glute extension" in names and "Seated leg curl" in names
+    glute = next(e for e in ctx["today"]["exercises"] if e["name"] == "Glute extension")
+    assert glute["suggested_weight_kg"] == 22.5  # hit 20x15x3 -> +2.5 kg
+
+    # Fuzzy matching handles hyphens/plurals without conflating distinct implements
+    assert len(store.exercise_history("pull-up")) == 2
+    assert len(store.exercise_history("Shoulder press")) == 2
+    assert len(store.exercise_history("Shoulder press machine")) == 1

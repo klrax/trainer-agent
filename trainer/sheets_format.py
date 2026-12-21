@@ -18,6 +18,7 @@ import datetime as dt
 import re
 from typing import Any
 
+from .coaching import normalize_goal
 from .store import PROFILE_FIELDS
 
 PROFILE_ORDER = [
@@ -40,7 +41,7 @@ PROFILE_NOTES = {
     "height_cm": "Height in cm",
     "weight_kg": "Weight in kg",
     "activity": "sedentary, light, moderate, active, very_active",
-    "goal": "cut, maintain, bulk",
+    "goal": "cut, recomp (cut and bulk), maintain, bulk",
     "train_days": "Comma-separated weekdays, e.g. Mon, Wed, Fri",
     "experience": "e.g. beginner, 2 years",
     "injuries": "Lasting injuries (leave blank if none)",
@@ -293,6 +294,12 @@ def parse_profile_rows(rows: list[list[Any]]) -> dict[str, Any] | None:
             days = [d.strip() for d in re.split(r"[,\s]+", val) if d.strip()]
             if days:
                 profile[key] = days
+        elif key == "sex":
+            profile[key] = val.lower()
+        elif key == "activity":
+            profile[key] = val.lower()
+        elif key == "goal":
+            profile[key] = normalize_goal(val)
         else:
             profile[key] = val
     return profile or None

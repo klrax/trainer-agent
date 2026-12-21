@@ -43,7 +43,10 @@ def _todays_plan(store: Store, today: dt.date, profile: dict[str, Any] | None) -
     train_days = (profile or {}).get("train_days") or []
     try:
         session = session_for(today.isoformat(), train_days)
-    except ValueError:                       # no profile yet, or an unsupported number of training days
+    except ValueError:                       # no profile yet, or flexible rotation without fixed weekdays
+        inferred = _infer_next_rotation(store)
+        if inferred is not None:
+            return inferred
         return {"session": None, "exercises": [], "note": "no valid training days in the profile yet"}
     if session is None:
         return {"session": None, "exercises": [], "note": "rest day"}
@@ -52,6 +55,47 @@ def _todays_plan(store: Store, today: dt.date, profile: dict[str, Any] | None) -
         for name, sets, reps in SESSION_EXERCISES[session]
     ]
     return {"session": session, "exercises": exercises}
+
+
+def _infer_rep_range(sets: list[dict[str, Any]]) -> str:
+    """Pick a target rep range matching the user's logged reps (e.g. 15 -> '12-15', 10 -> '8-12')."""
+    if not sets:
+        return "8-12"
+    avg = sum(s["reps"] for s in sets) / len(sets)
+    if avg >= 15:
+        return "12-15"
+    if avg >= 10:
+        return "8-12"
+    return "6-10"
+
+
+def _infer_next_rotation(store: Store) -> dict[str, Any] | None:
+    """When train_days isn't fixed, infer the next split (e.g. Push -> Leg) and its exercises from recent workouts."""
+    labeled = [w for w in store.recent_workouts(limit=10) if w.get("session")]
+    if not labeled:
+        return None
+    rotation: list[str] = []
+    for w in labeled:
+        s = w["session"]
+        if s not in rotation:
+            rotation.append(s)
+    last_session = labeled[-1]["session"]
+    next_session = rotation[(rotation.index(last_session) + 1) % len(rotation)] if len(rotation) > 1 else last_session
+    template = next((w for w in reversed(labeled) if w["session"] == next_session), labeled[-1])
+    exercises = []
+    for ex in template["exercises"]:
+        reps = _infer_rep_range(ex.get("sets", []))
+        exercises.append({
+            "name": ex["name"],
+            "sets": len(ex.get("sets", [])) or 3,
+            "reps": reps,
+            "suggested_weight_kg": _suggested_weight(store, ex["name"], reps),
+        })
+    return {
+        "session": next_session,
+        "exercises": exercises,
+        "note": f"inferred next in rotation after {last_session} ({labeled[-1]['date']})",
+    }
 
 
 def _suggested_weight(store: Store, exercise: str, reps: str) -> float | None:

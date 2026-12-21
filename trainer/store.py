@@ -11,11 +11,24 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
 PROFILE_FIELDS = {"name", "sex", "age", "height_cm", "weight_kg", "activity", "goal",
                   "train_days", "experience", "injuries"}
+
+
+def normalize_exercise_name(name: str) -> str:
+    """Normalize exercise names for matching: lowercase, hyphen/space folding, simple singularization."""
+    tokens = re.findall(r"[a-z0-9]+", name.lower())
+    norm = [t[:-1] if len(t) >= 3 and t.endswith("s") and not t.endswith("ss") else t for t in tokens]
+    return " ".join(norm)
+
+
+def exercise_matches(a: str, b: str) -> bool:
+    """Case-, hyphen-, whitespace-, and simple plural-insensitive match without merging distinct implements."""
+    return normalize_exercise_name(a) == normalize_exercise_name(b)
 
 
 class Store:
@@ -103,11 +116,10 @@ class Store:
         """
         if limit < 1:
             raise ValueError("limit must be >= 1")
-        target = name.strip().lower()
         history = []
         for workout in sorted(self.store["workouts"], key=lambda w: w["date"]):
             for exercise in workout["exercises"]:
-                if exercise["name"].strip().lower() == target:
+                if exercise_matches(exercise["name"], name):
                     item: dict[str, Any] = {"date": workout["date"], "sets": copy.deepcopy(exercise["sets"])}
                     if "note" in exercise:
                         item["note"] = exercise["note"]

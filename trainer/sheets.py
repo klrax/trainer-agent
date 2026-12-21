@@ -30,7 +30,7 @@ from .sheets_format import (
     parse_profile_rows,
     parse_workouts_rows,
 )
-from .store import PROFILE_FIELDS
+from .store import PROFILE_FIELDS, exercise_matches
 
 SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets"
@@ -213,11 +213,10 @@ class SheetsStore:
     def exercise_history(self, name: str, limit: int = 5) -> list[dict[str, Any]]:
         if limit < 1:
             raise ValueError("limit must be >= 1")
-        target = name.strip().lower()
         history: list[dict[str, Any]] = []
         for workout in sorted(self._all_workouts(), key=lambda w: w["date"]):
             for exercise in workout["exercises"]:
-                if exercise["name"].strip().lower() == target:
+                if exercise_matches(exercise["name"], name):
                     entry: dict[str, Any] = {
                         "date": workout["date"],
                         "sets": copy.deepcopy(exercise["sets"]),
