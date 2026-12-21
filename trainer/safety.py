@@ -67,6 +67,7 @@ _NEUTRAL = re.compile(
 _OWN_CJK = re.compile(r"膝|肘|手首|足首|股関節|首が|腰|肩が|肩も|肩に|背中が|肩膀|膝盖|手腕|脚踝|脖子|颈|髋|背(?=怪|不|很)")
 _NEUTRAL_CJK = re.compile(r"トレ|鍛え|の日|種目|メニュー|ストレッチ|肩こりなし|大丈夫|问题不大|没事|没问题|练|训练|动作|拉伸|好了")
 _BETTER = re.compile(r"\b(?:better now|all better|cleared|healed|recovered|went away|(?:doctor|physio)\w* said (?:it'?s )?(?:ok|okay|fine))\b|治った|治りました|好了")
+_CLEAR = re.compile(rf"\b(?:{_WATCH}) (?:is|are|feels?|felt) (?:\w+ )?(?:fine|good|great|ok|okay|healthy|normal|all good)\b")
 
 PAIN_REPLY = ("Please stop that exercise today, and skip anything else that hurts. I won't suggest a weight for it: "
               "pain like this needs checking, so see a doctor or physiotherapist before you train it again.\n"
@@ -115,7 +116,7 @@ def safety_reply(user: str, earlier: Iterable[str] = ()) -> str | None:
             sore = set()
         elif _any(_PAIN, before) or _any(_URGENT, before) or _unclear(message, before):
             sore |= _topics(before)
-    if sore & _topics(_NEUTRAL.sub(" ", text)) and not _BETTER.search(text):
+    if sore & _topics(_NEUTRAL.sub(" ", text)) and not _BETTER.search(text) and not _CLEAR.search(text):
         return PAIN_REPLY + _REST
     return None
 

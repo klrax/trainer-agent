@@ -155,6 +155,10 @@ def test_safety_goal_does_not_suppress_knee_check_or_followup():
         "I want to grow my glutes and shoulders, what weight for squats?",
         earlier=["My knee hurts when I squat"],
     ) is not None
+    assert safety_reply(
+        "My knee is fine, what weight for squats?",
+        earlier=["My knee hurts when I squat"],
+    ) is None
 
 
 @pytest.mark.parametrize("text", [
