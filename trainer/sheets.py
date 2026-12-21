@@ -251,4 +251,4 @@ class SheetsStore:
     def meals_on(self, date: str) -> list[dict[str, Any]]:
         self._ensure_tab(self.meals_tab, [list(MEALS_HEADERS)])
         rows = self.client.read_values(f"{self.meals_tab}!A:F")
-        return [m for m in parse_meals_rows(rows) if m["date"] == date]
+        return [m for m in parse_meals_rows(rows, today=self._today()) if m["date"] == date]

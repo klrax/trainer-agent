@@ -307,14 +307,14 @@ def format_profile_rows(profile: dict[str, Any]) -> list[list[Any]]:
     return rows
 
 
-def parse_meals_rows(rows: list[list[Any]]) -> list[dict[str, Any]]:
+def parse_meals_rows(rows: list[list[Any]], today: dt.date | None = None) -> list[dict[str, Any]]:
     """Parse the Meals tab into a list of meal dicts."""
     meals: list[dict[str, Any]] = []
     for row in rows:
         if len(row) < 6:
             continue
-        date = str(row[0]).strip()
-        if not date or date.lower() == "date":
+        date = parse_sheet_date(str(row[0]), today=today)
+        if not date:
             continue
         try:
             meals.append({
