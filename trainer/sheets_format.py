@@ -270,7 +270,7 @@ def parse_workouts_rows(rows: list[list[Any]], today: dt.date | None = None) -> 
 def format_workout_rows(date: str, exercises: list[dict[str, Any]], session: str | None = None) -> list[list[str]]:
     """Format one workout as a 2-row pair for appending to Sheet1."""
     header_row = [format_sheet_date(date), session or ""] + [e["name"] for e in exercises]
-    values_row = ["", ""] + [format_sets_cell(e.get("sets", [])) for e in exercises]
+    values_row = ["", ""] + [format_sets_cell(e.get("sets", [])) or str(e.get("note", "")) for e in exercises]
     return [header_row, values_row]
 
 
