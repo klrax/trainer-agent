@@ -68,6 +68,17 @@ def test_index_and_state(web_server):
     assert data["context"]["today"]["session"] == "Leg"
     assert data["targets"]["protein_g"] == 100
     assert data["llm_ready"] is False
+    assert data["progress"]["total_workouts"] == 5
+    bench = next(e for e in data["progress"]["exercises"] if e["name"].lower() == "bench press")
+    assert bench["first_weight_kg"] == 20.0
+    assert bench["best_weight_kg"] == 25.0
+    assert bench["weight_delta_pct"] == 25.0
+
+    status, _, raw = _req(base, "/api/progress")
+    assert status == 200
+    prog = json.loads(raw)
+    assert prog["split_counts"] == {"Push": 3, "Leg": 2}
+    assert len(prog["session_volume"]) == 5
 
 
 def test_exercise_lookup_workout_and_meal_logging(web_server):

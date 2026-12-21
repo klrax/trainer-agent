@@ -252,6 +252,38 @@
   }
   nav button.active { color: var(--accent); }
   nav button span.ic { font-size: 18px; line-height: 1; }
+  .pr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pr-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .pr-card.selected { border-color: var(--accent); background: rgba(52, 211, 153, 0.08); }
+  .pr-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-val { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .delta { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; width: fit-content; }
+  .delta.up { background: var(--accent-dim); color: var(--accent); }
+  .delta.flat { background: rgba(142, 160, 181, 0.14); color: var(--muted); }
+  .delta.down { background: rgba(251, 113, 133, 0.16); color: var(--rose); }
+  .chart-wrap { width: 100%; overflow: hidden; }
+  .chart-wrap svg { width: 100%; height: auto; display: block; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+  .heatmap-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+  .heatmap-col { display: grid; grid-template-rows: repeat(7, 1fr); gap: 4px; }
+  .hm-cell { aspect-ratio: 1; border-radius: 4px; background: var(--surface-2); border: 1px solid rgba(38, 50, 66, 0.6); }
+  .hm-cell.push { background: var(--blue); border-color: var(--blue); }
+  .hm-cell.leg { background: var(--accent); border-color: var(--accent); }
+  .hm-cell.other { background: var(--amber); border-color: var(--amber); }
+  .hm-cell.today { outline: 2px solid #fff; outline-offset: -1px; }
 </style>
 </head>
 <body>
@@ -288,30 +320,61 @@
       </div>
       <div class="grid-2" style="margin-bottom: 10px;">
         <input id="log-session" placeholder="Split (e.g. Leg, Push)">
-        <input id="log-date" type="date">
+        <input id="log-date" type="date" onchange="dateEdited = true">
       </div>
       <div id="log-exercises" class="ex-list" style="margin-bottom: 12px;"></div>
       <button class="primary" id="save-workout-btn" onclick="submitWorkout()">Save Workout to Sheet</button>
     </div>
   </section>
 
-  <!-- HISTORY -->
+  <!-- PROGRESS & HISTORY -->
   <section id="view-history" class="view">
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">Exercise Progression</h2>
+        <h2 class="card-title">PRs &amp; Progression</h2>
+        <button class="secondary" onclick="loadState()">Refresh</button>
       </div>
-      <div class="chat-form">
-        <input id="ex-search" placeholder="e.g. bench press, hip thrust, glute extension">
-        <button class="primary" onclick="lookupExercise()">Check</button>
+      <div class="muted" style="margin-bottom: 10px;">Tap any lift to plot its strength curve below.</div>
+      <div id="pr-grid" class="pr-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Strength Trend</h2>
+        <select id="trend-exercise" style="width:auto; max-width:56%; padding:7px 10px; font-size:13px;" onchange="selectedExercise = this.value; renderProgress();"></select>
       </div>
-      <div id="ex-history-result" class="ex-list" style="margin-top: 12px;"></div>
+      <div class="seg" style="margin-bottom: 10px;">
+        <button class="chip active" id="metric-est_1rm" onclick="setTrendMetric('est_1rm')">Est. 1RM</button>
+        <button class="chip" id="metric-top_weight_kg" onclick="setTrendMetric('top_weight_kg')">Top Weight</button>
+        <button class="chip" id="metric-volume_kg" onclick="setTrendMetric('volume_kg')">Volume</button>
+      </div>
+      <div id="trend-chart" class="chart-wrap"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Session Volume (kg)</h2>
+      </div>
+      <div id="volume-chart" class="chart-wrap"></div>
+      <div class="legend">
+        <span><i class="legend-dot" style="background:var(--blue)"></i>Push</span>
+        <span><i class="legend-dot" style="background:var(--accent)"></i>Leg</span>
+        <span><i class="legend-dot" style="background:var(--amber)"></i>Other</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Consistency (12 Weeks)</h2>
+        <span class="badge" id="consistency-badge">0 in 30d</span>
+      </div>
+      <div id="heatmap-grid" class="heatmap-grid"></div>
+      <div id="split-summary" class="legend"></div>
     </div>
 
     <div class="card">
       <div class="card-header">
         <h2 class="card-title">Recent Workouts</h2>
-        <button class="secondary" onclick="loadState()">Refresh</button>
       </div>
       <div id="recent-list" class="ex-list"></div>
     </div>
@@ -375,7 +438,7 @@
 
 <nav>
   <button class="active" data-view="today" onclick="switchView('today', this)"><span class="ic">🏋️</span>Today</button>
-  <button data-view="history" onclick="switchView('history', this)"><span class="ic">📈</span>History</button>
+  <button data-view="history" onclick="switchView('history', this)"><span class="ic">📈</span>Progress</button>
   <button data-view="nutrition" onclick="switchView('nutrition', this)"><span class="ic">🥗</span>Macros</button>
   <button data-view="chat" onclick="switchView('chat', this)"><span class="ic">💬</span>Coach</button>
 </nav>
@@ -383,6 +446,9 @@
 <script>
 let STATE = null;
 let logDraft = [];
+let dateEdited = false;
+let selectedExercise = null;
+let trendMetric = 'est_1rm';
 let timerHandle = null;
 let timerLeft = 0;
 
@@ -475,9 +541,9 @@ function renderState(data) {
     </div>
   `).join('') : '<div class="muted">No exercises scheduled today.</div>';
 
-  // Seed quick log draft and date once per draft
+  // Seed quick log draft and date unless the user explicitly backdated it
   const dateEl = document.getElementById('log-date');
-  if (!dateEl.value) dateEl.value = ctx.date;
+  if (!dateEdited) dateEl.value = ctx.date;
   if (!logDraft.length && exs.length) {
     document.getElementById('log-session').value = today.session || '';
     logDraft = exs.map(ex => {
@@ -495,7 +561,8 @@ function renderState(data) {
     renderLogDraft();
   }
 
-  // History
+  // History & Progress charts
+  renderProgress();
   const recent = (ctx.recent_workouts || []).slice().reverse();
   document.getElementById('recent-list').innerHTML = recent.length ? recent.map(w => `
     <div class="log-ex">
@@ -614,6 +681,7 @@ async function submitWorkout() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to save workout');
     logDraft = [];
+    dateEdited = false;
     document.getElementById('log-date').value = '';
     renderState(data);
     showToast('Workout saved to Google Sheet!');
@@ -648,19 +716,156 @@ async function submitMeal() {
   }
 }
 
-async function lookupExercise() {
-  const name = document.getElementById('ex-search').value.trim();
-  if (!name) return;
-  const res = await fetch('/api/exercise?name=' + encodeURIComponent(name));
-  const data = await res.json();
-  const wrap = document.getElementById('ex-history-result');
-  if (!res.ok) { showToast(data.error, true); return; }
-  wrap.innerHTML = data.history.length ? data.history.slice().reverse().map(h => `
-    <div class="ex-row">
-      <div class="ex-name">${esc(h.date)}</div>
-      <div class="ex-meta">${esc(formatSets(h.sets, h.note))}</div>
-    </div>
-  `).join('') : '<div class="muted">No matching history found.</div>';
+function setTrendMetric(metric) {
+  trendMetric = metric;
+  ['est_1rm', 'top_weight_kg', 'volume_kg'].forEach(m => {
+    const btn = document.getElementById('metric-' + m);
+    if (btn) btn.classList.toggle('active', m === metric);
+  });
+  renderProgress();
+}
+
+function splitClass(session) {
+  const s = String(session || '').toLowerCase();
+  if (s.includes('push')) return 'push';
+  if (s.includes('leg')) return 'leg';
+  return 'other';
+}
+
+function splitColor(session) {
+  const cls = splitClass(session);
+  if (cls === 'push') return '#60a5fa';
+  if (cls === 'leg') return '#34d399';
+  return '#fbbf24';
+}
+
+function renderProgress() {
+  const prog = STATE && STATE.progress;
+  if (!prog) return;
+  const exercises = prog.exercises || [];
+
+  if (!selectedExercise || !exercises.some(e => e.name === selectedExercise)) {
+    selectedExercise = exercises.length ? exercises[0].name : null;
+  }
+
+  // 1. PR & Progression Delta Cards
+  const prEl = document.getElementById('pr-grid');
+  prEl.innerHTML = exercises.length ? exercises.slice(0, 8).map(ex => {
+    const pct = ex.weight_delta_pct;
+    const cls = pct > 0 ? 'up' : (pct < 0 ? 'down' : 'flat');
+    const label = ex.sessions > 1
+      ? `${pct > 0 ? '+' : ''}${pct}% (${ex.first_weight_kg}→${ex.latest_weight_kg} kg)`
+      : `${ex.sessions} session · 1RM ${ex.best_1rm} kg`;
+    const isSel = ex.name === selectedExercise ? 'selected' : '';
+    return `
+      <button class="pr-card ${isSel}" onclick="selectedExercise = ${JSON.stringify(ex.name).replace(/"/g, '&quot;')}; renderProgress();">
+        <div class="pr-name">${esc(ex.name)}</div>
+        <div class="pr-val">${ex.best_weight_kg} <span class="muted" style="font-size:12px;">kg</span></div>
+        <div class="delta ${cls}">${esc(label)}</div>
+      </button>`;
+  }).join('') : '<div class="muted">Log workouts with weights and reps to see PRs.</div>';
+
+  // 2. Strength Trend Line SVG
+  const selEl = document.getElementById('trend-exercise');
+  selEl.innerHTML = exercises.map(e => `<option value="${esc(e.name)}" ${e.name === selectedExercise ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
+  const activeEx = exercises.find(e => e.name === selectedExercise);
+  const trendEl = document.getElementById('trend-chart');
+  if (!activeEx || !activeEx.series.length) {
+    trendEl.innerHTML = '<div class="muted">No numeric sets logged for this exercise yet.</div>';
+  } else {
+    const pts = activeEx.series;
+    const vals = pts.map(p => p[trendMetric]);
+    const W = 340, H = 170, padL = 38, padR = 16, padT = 18, padB = 28;
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const span = maxV - minV || Math.max(maxV * 0.2, 5);
+    const lo = Math.max(0, minV - span * 0.2);
+    const hi = maxV + span * 0.2;
+    const xAt = i => pts.length === 1 ? (padL + (W - padL - padR) / 2) : padL + (i / (pts.length - 1)) * (W - padL - padR);
+    const yAt = v => padT + (1 - (v - lo) / (hi - lo || 1)) * (H - padT - padB);
+    const coords = pts.map((p, i) => [xAt(i), yAt(p[trendMetric])]);
+    const linePath = coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    const areaPath = `${linePath} L${coords[coords.length - 1][0].toFixed(1)},${H - padB} L${coords[0][0].toFixed(1)},${H - padB} Z`;
+    const gridYs = [0, 0.5, 1].map(t => ({ y: padT + t * (H - padT - padB), val: Math.round((hi - t * (hi - lo)) * 10) / 10 }));
+    trendEl.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Strength trend chart">
+        <defs>
+          <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#34d399" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="#34d399" stop-opacity="0.0"/>
+          </linearGradient>
+        </defs>
+        ${gridYs.map(g => `
+          <line x1="${padL}" y1="${g.y.toFixed(1)}" x2="${W - padR}" y2="${g.y.toFixed(1)}" stroke="#263242" stroke-dasharray="3,3"/>
+          <text x="${padL - 6}" y="${(g.y + 4).toFixed(1)}" text-anchor="end" fill="#8ea0b5" font-size="10">${g.val}</text>
+        `).join('')}
+        ${pts.length > 1 ? `<path d="${areaPath}" fill="url(#trendGrad)"/><path d="${linePath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+        ${coords.map(([x, y], i) => `
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="#34d399" stroke="#0b0f14" stroke-width="2"/>
+          <text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="middle" fill="#eef3f8" font-size="10" font-weight="700">${vals[i]}</text>
+          <text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#8ea0b5" font-size="10">${esc(pts[i].date.slice(5))}</text>
+        `).join('')}
+      </svg>`;
+  }
+
+  // 3. Session Volume Bar Chart SVG
+  const vols = (prog.session_volume || []).filter(s => s.volume_kg > 0).slice(-12);
+  const volEl = document.getElementById('volume-chart');
+  if (!vols.length) {
+    volEl.innerHTML = '<div class="muted">No session volume recorded yet.</div>';
+  } else {
+    const W = 340, H = 165, padL = 42, padR = 10, padT = 18, padB = 28;
+    const maxV = Math.max(...vols.map(v => v.volume_kg), 1);
+    const slotW = (W - padL - padR) / vols.length;
+    const barW = Math.min(34, slotW * 0.62);
+    volEl.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Session volume bar chart">
+        ${[0, 0.5, 1].map(t => {
+          const y = padT + t * (H - padT - padB);
+          const v = Math.round(maxV * (1 - t));
+          return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#263242" stroke-dasharray="3,3"/>
+                  <text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#8ea0b5" font-size="10">${v}</text>`;
+        }).join('')}
+        ${vols.map((s, i) => {
+          const h = (s.volume_kg / maxV) * (H - padT - padB);
+          const x = padL + i * slotW + (slotW - barW) / 2;
+          const y = H - padB - h;
+          return `
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(h, 2).toFixed(1)}" rx="5" fill="${splitColor(s.session)}"/>
+            <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="#eef3f8" font-size="9" font-weight="700">${Math.round(s.volume_kg)}</text>
+            <text x="${(x + barW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#8ea0b5" font-size="9">${esc(s.date.slice(5))}</text>`;
+        }).join('')}
+      </svg>`;
+  }
+
+  // 4. Consistency Heatmap (12 weeks ending today)
+  document.getElementById('consistency-badge').textContent = `${prog.workouts_last_30d} in 30d`;
+  const byDate = {};
+  (prog.session_volume || []).forEach(s => { byDate[s.date] = s; });
+  const todayDt = new Date(prog.today + 'T00:00:00');
+  const dow = (todayDt.getDay() + 6) % 7; // Mon=0..Sun=6
+  const startDt = new Date(todayDt);
+  startDt.setDate(todayDt.getDate() - dow - 11 * 7);
+  let colsHtml = '';
+  for (let w = 0; w < 12; w++) {
+    let cells = '';
+    for (let d = 0; d < 7; d++) {
+      const cur = new Date(startDt);
+      cur.setDate(startDt.getDate() + w * 7 + d);
+      const iso = cur.toISOString().slice(0, 10);
+      const rec = byDate[iso];
+      const cls = rec ? splitClass(rec.session) : '';
+      const isToday = iso === prog.today ? 'today' : '';
+      const title = rec ? `${iso}: ${rec.session} (${Math.round(rec.volume_kg)} kg)` : iso;
+      cells += `<div class="hm-cell ${cls} ${isToday}" title="${esc(title)}"></div>`;
+    }
+    colsHtml += `<div class="heatmap-col">${cells}</div>`;
+  }
+  document.getElementById('heatmap-grid').innerHTML = colsHtml;
+  const splits = Object.entries(prog.split_counts || {});
+  document.getElementById('split-summary').innerHTML = splits.map(([k, v]) =>
+    `<span><i class="legend-dot" style="background:${splitColor(k)}"></i>${esc(k)}: ${v}</span>`
+  ).join('');
 }
 
 function appendChat(role, text, toolCalls = []) {

@@ -23,11 +23,96 @@ from .context import build_context
 from .llm import UsageLog
 from .prompts import SYSTEM
 from .sheets import SheetsStore
-from .store import Store
+from .store import Store, normalize_exercise_name
 from .tools import TOOLS, run_tool
 from .turn import respond
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+
+def compute_progress(workouts: list[dict[str, Any]], today: dt.date) -> dict[str, Any]:
+    """Compute PR deltas, per-exercise strength trends, session volume, and consistency calendar data."""
+    by_key: dict[str, dict[str, Any]] = {}
+    session_volume: list[dict[str, Any]] = []
+    split_counts: dict[str, int] = {}
+    cutoff_30 = (today - dt.timedelta(days=30)).isoformat()
+    workouts_30d = 0
+
+    for w in workouts:
+        date_str = str(w.get("date") or "")
+        split = str(w.get("session") or "Workout").strip() or "Workout"
+        split_counts[split] = split_counts.get(split, 0) + 1
+        if date_str >= cutoff_30:
+            workouts_30d += 1
+
+        w_vol = 0.0
+        w_sets = 0
+        for ex in w.get("exercises") or []:
+            name = str(ex.get("name") or "").strip()
+            sets = [s for s in (ex.get("sets") or []) if s.get("reps", 0) > 0 and s.get("weight_kg", 0) >= 0]
+            if not name or not sets:
+                continue
+            top_w = max(float(s["weight_kg"]) for s in sets)
+            est_1rm = round(max(float(s["weight_kg"]) * (1.0 + int(s["reps"]) / 30.0) for s in sets), 1)
+            vol = round(sum(float(s["weight_kg"]) * int(s["reps"]) for s in sets), 1)
+            w_vol += vol
+            w_sets += len(sets)
+
+            key = normalize_exercise_name(name) or name.lower()
+            entry = by_key.setdefault(key, {"name": name, "series": []})
+            entry["name"] = name  # keep most recent capitalization
+            entry["series"].append({
+                "date": date_str,
+                "top_weight_kg": top_w,
+                "est_1rm": est_1rm,
+                "volume_kg": vol,
+                "sets": len(sets),
+            })
+
+        session_volume.append({
+            "date": date_str,
+            "session": split,
+            "volume_kg": round(w_vol, 1),
+            "exercise_count": len(w.get("exercises") or []),
+            "set_count": w_sets,
+        })
+
+    exercises: list[dict[str, Any]] = []
+    for entry in by_key.values():
+        series = entry["series"]
+        first, latest = series[0], series[-1]
+        best_w = max(p["top_weight_kg"] for p in series)
+        best_1rm = max(p["est_1rm"] for p in series)
+        best_vol = max(p["volume_kg"] for p in series)
+        w_delta = round(latest["top_weight_kg"] - first["top_weight_kg"], 1)
+        w_pct = round((w_delta / first["top_weight_kg"]) * 100, 1) if first["top_weight_kg"] > 0 else 0.0
+        e_delta = round(latest["est_1rm"] - first["est_1rm"], 1)
+        e_pct = round((e_delta / first["est_1rm"]) * 100, 1) if first["est_1rm"] > 0 else 0.0
+        exercises.append({
+            "name": entry["name"],
+            "sessions": len(series),
+            "first_weight_kg": first["top_weight_kg"],
+            "latest_weight_kg": latest["top_weight_kg"],
+            "best_weight_kg": best_w,
+            "weight_delta_kg": w_delta,
+            "weight_delta_pct": w_pct,
+            "best_1rm": best_1rm,
+            "latest_1rm": latest["est_1rm"],
+            "e1rm_delta_pct": e_pct,
+            "best_volume_kg": best_vol,
+            "series": series,
+        })
+
+    exercises.sort(key=lambda e: (-e["sessions"], -e["best_weight_kg"], e["name"].lower()))
+
+    return {
+        "today": today.isoformat(),
+        "total_workouts": len(workouts),
+        "workouts_last_30d": workouts_30d,
+        "split_counts": split_counts,
+        "session_volume": session_volume,
+        "exercises": exercises,
+    }
 
 
 class TrainerApp:
@@ -61,12 +146,14 @@ class TrainerApp:
         meals = self.store.meals_on(today.isoformat())
         totals = day_totals(meals)
         rem = remaining(targets, meals) if targets else None
+        all_workouts = self.store.recent_workouts(limit=200)
         return {
             "context": ctx,
             "targets": targets,
             "meals": meals,
             "totals": totals,
             "remaining": rem,
+            "progress": compute_progress(all_workouts, today),
             "llm_ready": self.call_model is not None,
         }
 
@@ -198,6 +285,13 @@ def _make_handler(app: TrainerApp) -> type[BaseHTTPRequestHandler]:
             if parsed.path == "/api/state":
                 try:
                     self._send_json(app.state())
+                except Exception as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+            if parsed.path == "/api/progress":
+                try:
+                    today = app.today_fn()
+                    self._send_json(compute_progress(app.store.recent_workouts(limit=200), today))
                 except Exception as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
