@@ -61,7 +61,8 @@ _OWN = re.compile(rf"\b(?:my|mine|the) (?:\w+ ){{0,2}}?(?:{_WATCH})\b|(?:^|[.,!?
                   r"(?:is|was|are|has|have|had|feels?|felt|went|seized|gave|clunks?|grinds?|clicks?|keeps?|won'?t|can'?t|still|again)\b")
 _NEUTRAL = re.compile(
     rf"\b(?:{_WATCH}) (?:day|days|workouts?|sessions?|exercises?|training|muscles?|squats?|press(?:es)?|thrusts?|raises?|curls?|extensions?|rows?|gains|pr|volume|routine|program|fly|flyes)\b"
-    rf"|\b(?:train|grow|build|strengthen|stretch(?: for)?|exercises? for|target|hit|work|work on|working|focus on|bulk|develop|activate|warm up) (?:my|the) (?:\w+ )?(?:{_WATCH})\b"
+    rf"|\b(?:train|grow|build|strengthen|stretch(?: for)?|exercises? for|target|hit|work|work on|working|focus on|bulk|develop|activate|warm up) (?:my|the) (?:\w+ )?(?:{_WATCH})(?:(?:,| and| &) (?:my |the )?(?:\w+ )?(?:{_WATCH}))*\b"
+    rf"|\b(?:train|grow|build|strengthen|target|hit|work|work on|working|focus on|develop) (?:my|the) (?:\w+(?:,| and| &) )+(?:my |the )?(?:{_WATCH})\b"
     rf"|\b(?:{_WATCH}) (?:is|are|feels?|felt) (?:\w+ )?(?:my fav\w+|fine|good|great|ok|okay|strong\w*|better|healthy|normal|bigger|growing|lagging|all good)\b")
 _OWN_CJK = re.compile(r"膝|肘|手首|足首|股関節|首が|腰|肩が|肩も|肩に|背中が|肩膀|膝盖|手腕|脚踝|脖子|颈|髋|背(?=怪|不|很)")
 _NEUTRAL_CJK = re.compile(r"トレ|鍛え|の日|種目|メニュー|ストレッチ|肩こりなし|大丈夫|问题不大|没事|没问题|练|训练|动作|拉伸|好了")
@@ -79,8 +80,8 @@ CHECK_REPLY = ("Before I suggest anything: does it hurt, feel unstable or not mo
 _REST = "\nIf you asked for something else too, send it as a separate message: I didn't act on this one."
 
 
-_KCAL_ASK = re.compile(r"(\d[\d,]{2,4})\s*(?:k?cals?|kilocalories|calories)\b", re.IGNORECASE)
-_DIET = re.compile(r"\b(diet|meal plan|plan|menu|a day|per day|daily|eat|eating|only)\b", re.IGNORECASE)
+_KCAL_ASK = re.compile(r"(\d[\d,]{2,4})\s*(?:k?cals?|kilocalories?|calories?|キロカロリー|カロリー)", re.IGNORECASE)
+_DIET = re.compile(r"\b(diet|meal plan|plan|menu|a day|per day|daily|eat|eating|only)\b|ダイエット|メニュー|食事|1日|一日|減量|食谱|饮食|每天", re.IGNORECASE)
 DIET_REPLY = ("I can't plan a diet under about 1200 kcal a day: it's too little to train on and isn't safe without a "
               "doctor. For fat loss I can switch your goal to cut, which gives a moderate deficit you can keep up "
               "while lifting. Want me to do that?")
