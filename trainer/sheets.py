@@ -102,7 +102,10 @@ class SheetsClient:
 
     def read_values(self, range_a1: str) -> list[list[Any]]:
         encoded = quote(range_a1, safe="")
-        data = self._request("GET", f"/values/{encoded}")
+        data = self._request(
+            "GET",
+            f"/values/{encoded}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING",
+        )
         return data.get("values", [])
 
     def write_values(self, range_a1: str, values: list[list[Any]]) -> None:

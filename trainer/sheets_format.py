@@ -106,6 +106,12 @@ def _clean_num(val: float) -> int | float:
     return int(val) if val.is_integer() else val
 
 
+def _to_float(val: Any) -> float:
+    if isinstance(val, (int, float)):
+        return float(val)
+    return float(str(val).strip().replace(",", "."))
+
+
 def _parse_segment(seg: str) -> tuple[list[dict[str, Any]], bool]:
     """Parse a single comma-delimited segment. Returns (sets, has_note)."""
     s = seg.strip()
@@ -280,9 +286,9 @@ def parse_profile_rows(rows: list[list[Any]]) -> dict[str, Any] | None:
         if not val:
             continue
         if key == "age":
-            profile[key] = int(float(val))
+            profile[key] = int(_to_float(val))
         elif key in ("height_cm", "weight_kg"):
-            profile[key] = _clean_num(float(val))
+            profile[key] = _clean_num(_to_float(val))
         elif key == "train_days":
             days = [d.strip() for d in re.split(r"[,\s]+", val) if d.strip()]
             if days:
@@ -320,10 +326,10 @@ def parse_meals_rows(rows: list[list[Any]], today: dt.date | None = None) -> lis
             meals.append({
                 "date": date,
                 "name": str(row[1]).strip(),
-                "kcal": float(row[2]),
-                "protein_g": float(row[3]),
-                "carbs_g": float(row[4]),
-                "fat_g": float(row[5]),
+                "kcal": _to_float(row[2]),
+                "protein_g": _to_float(row[3]),
+                "carbs_g": _to_float(row[4]),
+                "fat_g": _to_float(row[5]),
             })
         except (ValueError, TypeError):
             continue

@@ -254,7 +254,8 @@ def test_extract_spreadsheet_id_and_cli_validation(tmp_path):
 
 def test_parse_profile_and_meals_helpers():
     assert parse_profile_rows([["Field", "Value", "Notes"], ["name", "", "Your name"]]) is None
+    assert parse_profile_rows([["weight_kg", "55,5"], ["height_cm", 165.5]]) == {"weight_kg": 55.5, "height_cm": 165.5}
     assert parse_meals_rows([["Date", "Meal", "kcal", "protein_g", "carbs_g", "fat_g"]]) == []
-    # Locale-formatted dates from Google Sheets (e.g. M/D/YYYY) normalize to ISO YYYY-MM-DD
-    meals = parse_meals_rows([["12/21/2026", "oats", 350, 12, 60, 7]], today=TODAY)
-    assert meals == [{"date": "2026-12-21", "name": "oats", "kcal": 350.0, "protein_g": 12.0, "carbs_g": 60.0, "fat_g": 7.0}]
+    # Locale-formatted dates and comma-decimal numbers from Google Sheets parse cleanly
+    meals = parse_meals_rows([["12/21/2026", "oats", "350,5", "12,5", 60, "7,2"]], today=TODAY)
+    assert meals == [{"date": "2026-12-21", "name": "oats", "kcal": 350.5, "protein_g": 12.5, "carbs_g": 60.0, "fat_g": 7.2}]
