@@ -163,6 +163,8 @@ def _make_handler(app: TrainerApp) -> type[BaseHTTPRequestHandler]:
     index_html = (STATIC_DIR / "index.html").read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 15
+
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return
 
@@ -214,6 +216,10 @@ def _make_handler(app: TrainerApp) -> type[BaseHTTPRequestHandler]:
 
         def do_POST(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                self._send_json({"error": "Content-Type must be application/json"}, HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+                return
             try:
                 if parsed.path == "/api/workouts":
                     self._send_json(app.log_workout(self._read_json()), HTTPStatus.CREATED)
@@ -257,7 +263,7 @@ def create_server(
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Mobile-friendly web UI for trainer-agent.")
-    p.add_argument("--host", default="0.0.0.0", help="Bind host (default 0.0.0.0 for phone/LAN access)")
+    p.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1; use 0.0.0.0 behind a VPN/proxy)")
     p.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     p.add_argument("--provider", choices=("anthropic", "ollama"), default="anthropic")
     p.add_argument("--model", default=None)

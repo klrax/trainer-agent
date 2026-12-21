@@ -121,10 +121,14 @@ def test_chat_endpoint_with_and_without_llm(web_server):
         assert status == 200
         assert "Coach saw 1 msg(s)." in json.loads(raw)["reply"]
 
-        status, _, _ = _req(url, "/api/chat/reset", method="POST")
+        status, _, _ = _req(url, "/api/chat/reset", method="POST", body={})
         assert status == 200
         status, _, raw = _req(url, "/api/chat", method="POST", body={"message": "Again"})
         assert "Coach saw 1 msg(s)." in json.loads(raw)["reply"]
+
+        # Simple cross-origin POST without application/json is rejected with 415
+        status, _, _ = _req(url, "/api/chat/reset", method="POST")
+        assert status == 415
     finally:
         server.shutdown()
         server.server_close()

@@ -701,7 +701,7 @@ async function sendChat() {
 }
 
 async function resetChat() {
-  await fetch('/api/chat/reset', { method: 'POST' });
+  await fetch('/api/chat/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   document.getElementById('chat-log').innerHTML = '';
   showToast('Conversation cleared');
 }
