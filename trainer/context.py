@@ -8,6 +8,7 @@ active injuries...), add fields here; the tool, the prompt and the loop don't ch
 from __future__ import annotations
 
 import datetime as dt
+from itertools import groupby
 from typing import Any
 
 from .coaching import CARDIO, SESSION_EXERCISES, WEEKDAYS, next_weight, session_for
@@ -84,7 +85,7 @@ def _infer_next_rotation(store: Store) -> dict[str, Any] | None:
     labeled = [w for w in store.recent_workouts(limit=10) if w.get("session")]
     if not labeled:
         return None
-    seq = [w["session"] for w in labeled]
+    seq = [k for k, _ in groupby(w["session"] for w in labeled)]
     next_session: str | None = None
     for k in range(len(seq) - 1, 0, -1):
         suffix = seq[-k:]

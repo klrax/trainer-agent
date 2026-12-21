@@ -325,6 +325,12 @@ def test_flexible_rotation_handles_abac_cycle(tmp_path):
         s2.log_workout(f"2026-12-{10 + i:02d}", ex, session=label)
     assert build_context(s2, TODAY)["today"]["session"] == "B"
 
+    # Extra repeated workout at the end should not derail Push/Legs alternation
+    s3 = Store(tmp_path / "dup.json")
+    for i, label in enumerate(["Push", "Legs", "Push", "Legs", "Legs"]):
+        s3.log_workout(f"2026-12-{10 + i:02d}", ex, session=label)
+    assert build_context(s3, TODAY)["today"]["session"] == "Push"
+
 
 def test_five_rep_flexible_template_does_not_deload(tmp_path):
     from trainer.context import build_context
