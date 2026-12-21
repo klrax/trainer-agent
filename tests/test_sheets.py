@@ -339,6 +339,16 @@ def test_five_rep_flexible_template_does_not_deload(tmp_path):
     assert squat["reps"] == "3-5"
     assert squat["suggested_weight_kg"] == 82.5
 
+    # Mixed 6, 6, 5 sets should hold weight (neither deload nor prematurely increase)
+    s2 = Store(tmp_path / "665.json")
+    mixed = [{"name": "Squat", "sets": [{"reps": 6, "weight_kg": 80}, {"reps": 6, "weight_kg": 80}, {"reps": 5, "weight_kg": 80}]}]
+    s2.log_workout("2026-12-15", mixed, session="Leg")
+    s2.log_workout("2026-12-18", mixed, session="Leg")
+    ctx2 = build_context(s2, TODAY)
+    squat2 = ctx2["today"]["exercises"][0]
+    assert squat2["reps"] == "5-8"
+    assert squat2["suggested_weight_kg"] == 80.0
+
 
 def test_lowercase_train_days_preserves_fixed_schedule():
     from trainer.context import build_context
