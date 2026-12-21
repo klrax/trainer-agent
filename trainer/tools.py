@@ -173,6 +173,7 @@ TOOLS: list[dict[str, Any]] = [
                         "required": ["name", "sets", "reps", "weight_kg"],
                     },
                 },
+                "session": {"type": "string", "description": "Optional split or session label, e.g. 'Push' or 'Leg'."},
                 "days_ago": DAYS_AGO,
             },
             "required": ["exercises"],
@@ -311,13 +312,13 @@ def run_tool(name: str, args: dict[str, Any], store: Store, today: dt.date,
         elif name == "get_exercise_history":
             result = store.exercise_history(args["exercise"], args.get("limit", 5))
         elif name == "suggest_next_weight":
-            history = [h["sets"] for h in store.exercise_history(args["exercise"], limit=2)]
+            history = [h["sets"] for h in store.exercise_history(args["exercise"], limit=2) if h["sets"]]
             result = {"exercise": args["exercise"],
                       "weight_kg": coaching.next_weight(history, args["rep_min"], args["rep_max"])}
         elif name == "log_workout":
             date = _date(args, today)                       # models made up 2023-10-15; they don't send dates
             exercises = [_sets(e) for e in args["exercises"]]
-            store.log_workout(date, exercises)
+            store.log_workout(date, exercises, session=args.get("session"))
             result = {"ok": True, "date": date,
                       "logged": [f"{e['name']}: {len(e['sets'])}x{e['sets'][0]['reps']} at {e['sets'][0]['weight_kg']:g} kg"
                                  if len({(x['reps'], x['weight_kg']) for x in e['sets']}) == 1 else

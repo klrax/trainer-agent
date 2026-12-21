@@ -100,7 +100,16 @@ uv run python -m trainer.cli --provider ollama
 # Claude API:
 export ANTHROPIC_API_KEY=...
 uv run python -m trainer.cli
+
+# With Google Sheets backend (headless service account):
+# 1. Create a Google Cloud service account with Sheets API enabled and download its JSON key.
+# 2. Share your spreadsheet with the service account's `client_email` as Editor.
+export GOOGLE_SHEET_ID="your-spreadsheet-id-or-url"
+export GOOGLE_SERVICE_ACCOUNT_FILE="/path/to/service-account.json"   # or GOOGLE_SERVICE_ACCOUNT_JSON
+uv run python -m trainer.cli
 ```
+
+In Sheets mode, workouts read/write the 2-row-per-workout layout on `Sheet1` (`--workouts-tab`), while profile and meals live in separate `Profile` and `Meals` tabs (auto-created if missing).
 
 ## Testing
 

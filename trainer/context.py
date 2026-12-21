@@ -33,6 +33,9 @@ def build_context(store: Store, today: dt.date) -> dict[str, Any]:
     if not profile:   # seen: "no training days yet, let me know when..." and no question. Tell it what to do next.
         context["next_step"] = ("No profile yet. Before planning anything, ask for: sex, age, height, weight, "
                                 "activity level, goal, which weekdays they can train, and experience.")
+    recent = store.recent_workouts(limit=5)
+    if recent:
+        context["recent_workouts"] = recent
     return context
 
 
@@ -57,5 +60,5 @@ def _suggested_weight(store: Store, exercise: str, reps: str) -> float | None:
     low, _, high = reps.partition("-")
     if not (low.isdigit() and high.isdigit()):
         return None
-    history = [h["sets"] for h in store.exercise_history(exercise, limit=2)]
+    history = [h["sets"] for h in store.exercise_history(exercise, limit=2) if h["sets"]]
     return next_weight(history, int(low), int(high))
