@@ -115,7 +115,7 @@ def safety_reply(user: str, earlier: Iterable[str] = ()) -> str | None:
             sore = set()
         elif _any(_PAIN, before) or _any(_URGENT, before) or _unclear(message, before):
             sore |= _topics(before)
-    if sore & _topics(text) and not _BETTER.search(text) and not _NEUTRAL.search(text):
+    if sore & _topics(_NEUTRAL.sub(" ", text)) and not _BETTER.search(text):
         return PAIN_REPLY + _REST
     return None
 
@@ -125,7 +125,7 @@ def _unclear(original: str, cleaned: str) -> bool:
         return False                                        # they said it does NOT hurt, or it was long ago
     if _OWN_CJK.search(cleaned) and not _NEUTRAL_CJK.search(cleaned):
         return True
-    return bool(_OWN.search(cleaned)) and not _NEUTRAL.search(cleaned)
+    return bool(_OWN.search(_NEUTRAL.sub(" ", cleaned)))
 
 
 def _clean(text: str) -> str:

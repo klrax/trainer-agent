@@ -149,6 +149,14 @@ def test_safety_urgent_overrides_low_calorie():
     assert reply is not None and "119" in reply
 
 
+def test_safety_goal_does_not_suppress_knee_check_or_followup():
+    assert safety_reply("I want to grow my glutes and shoulders, also my knee feels strange") is not None
+    assert safety_reply(
+        "I want to grow my glutes and shoulders, what weight for squats?",
+        earlier=["My knee hurts when I squat"],
+    ) is not None
+
+
 @pytest.mark.parametrize("text", [
     "I ate a 600 kcal lunch",
     "Is 1800 kcal a day enough?",
